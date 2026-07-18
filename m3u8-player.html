@@ -1,0 +1,1422 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="程序员小玖微信:YOUR_CONTACT TG: your_contact">
+  <meta name="copyright" content="2014-2026">
+  <meta name="description" content="网站开发定制、脚本定制、反向编程、支付对接等">
+  <title>M3U8 预加载播放器</title>
+  <script src="https://cdn.bootcdn.net/ajax/libs/hls.js/1.6.13/hls.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --primary: #1677ff;
+      --primary-dark: #0958d9;
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d9e2ef;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      color: var(--text);
+      background: linear-gradient(135deg, #eff6ff 0%, var(--bg) 45%, #ffffff 100%);
+    }
+
+    .layout {
+      display: block;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 248px;
+      padding: 26px 18px;
+      color: #fff;
+      background: linear-gradient(180deg, #1677ff 0%, #0f3f99 100%);
+    }
+
+    .brand {
+      margin-bottom: 28px;
+    }
+
+    .brand h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    .nav-button {
+      display: block;
+      width: 100%;
+      margin: 10px 0;
+      padding: 12px 14px;
+      color: #fff;
+      text-align: left;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+    }
+
+    .nav-button.active,
+    .nav-button:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .main {
+      width: min(1100px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 32px 0;
+      overflow: auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .topbar h2 {
+      margin: 0;
+      font-size: 24px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      background: #eff6ff;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    .card + .card {
+      margin-top: 18px;
+    }
+
+    .card h3 {
+      margin: 0 0 14px;
+      font-size: 18px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    label {
+      display: block;
+      margin: 8px 0 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    input,
+    select,
+    button {
+      font: inherit;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      outline: none;
+      background: #fff;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.12);
+    }
+
+    button {
+      padding: 11px 15px;
+      color: #fff;
+      border: 0;
+      border-radius: 11px;
+      background: var(--primary);
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+
+    button:hover {
+      background: var(--primary-dark);
+      transform: translateY(-1px);
+    }
+
+    button.secondary {
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+    }
+
+    button.secondary:hover {
+      background: #dbeafe;
+    }
+
+    button.danger {
+      background: var(--danger);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    video {
+      width: 100%;
+      min-height: 520px;
+      border-radius: 16px;
+      background: #020617;
+    }
+
+    .settings {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .progress {
+      height: 12px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e5e7eb;
+    }
+
+    .progress span {
+      display: block;
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #1677ff, #22c55e);
+      transition: width 0.2s ease;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .stat {
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fafc;
+    }
+
+    .stat strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 18px;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .task-list {
+      max-height: 420px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+
+    .task {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+    }
+
+    .task:last-child {
+      border-bottom: 0;
+    }
+
+    .task.active {
+      background: #eff6ff;
+    }
+
+    .task-url {
+      overflow: hidden;
+      color: var(--text);
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .task-meta {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .task-actions {
+      display: flex;
+      gap: 6px;
+      align-items: start;
+    }
+
+    .task-actions button {
+      padding: 7px 9px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+
+    .log {
+      height: 190px;
+      overflow: auto;
+      padding: 12px;
+      color: #cbd5e1;
+      border-radius: 14px;
+      background: #0f172a;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .player-shell {
+      display: grid;
+      gap: 18px;
+    }
+
+    .input-row {
+      display: grid;
+      grid-template-columns: 1fr 120px;
+      gap: 10px;
+    }
+
+    .progress-text {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .notice {
+      padding: 12px;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      border-radius: 12px;
+      background: #fffbeb;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 980px) {
+      .grid,
+      .settings {
+        grid-template-columns: 1fr;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+
+      .input-row {
+        grid-template-columns: 1fr;
+      }
+
+      video {
+        min-height: 260px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <main class="main">
+      <div class="topbar">
+        <h2>M3U8 预加载播放器</h2>
+        <span class="badge" id="supportBadge">正在检测浏览器能力...</span>
+      </div>
+
+      <div class="player-shell">
+        <div class="card panel" id="playerPanel">
+          <h3>播放地址</h3>
+          <div class="input-row">
+            <input id="urlInput" type="url" placeholder="请输入 https:// 开头的 .m3u8 链接">
+            <button id="playBtn">播放</button>
+          </div>
+          <div style="height: 14px;"></div>
+          <video id="video" controls playsinline muted></video>
+        </div>
+
+        <div class="card panel" id="debugPanel">
+          <h3>预加载进度</h3>
+          <div class="progress"><span id="progressBar"></span></div>
+          <div class="progress-text" id="progressText">等待输入播放地址。点击播放后会自动播放并预加载完整视频。</div>
+          <div style="height: 12px;"></div>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DB_NAME = "m3u8_single_page_cache_db";
+      const DB_VERSION = 1;
+      const CACHE_NAME = "m3u8-single-page-cache-v1";
+      const MAX_TASKS = 5000;
+      const PAGE_SIZE = 80;
+      const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+      const PLAYBACK_PREFETCH_LIMIT = 2;
+      const DEFAULT_TARGET_PERCENT = 100;
+      const DEFAULT_CONCURRENCY = 8;
+      const DEFAULT_MAX_CACHE_MB = 0;
+      const INITIAL_PRELOAD_SEGMENTS = 12;
+      const CACHE_WAIT_TIMEOUT_MS = 45000;
+
+      const state = {
+        db: null,
+        cache: null,
+        hls: null,
+        currentUrl: "",
+        paused: false,
+        running: false,
+        activeDownloads: 0,
+        queue: [],
+        taskMap: new Map(),
+        renderLimit: PAGE_SIZE,
+        cacheVideoUrl: "",
+        playbackActive: false,
+        hasStartedPlayback: false,
+        pendingPreloadUrl: "",
+        downloadSeq: 0,
+        prefetchControllers: new Map(),
+        urgentPreloadPromises: new Map()
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        video: $("video"),
+        urlInput: $("urlInput"),
+        playBtn: $("playBtn"),
+        progressBar: $("progressBar"),
+        progressText: $("progressText"),
+        supportBadge: $("supportBadge"),
+        log: $("log")
+      };
+
+      function log(message, level) {
+        const time = new Date().toLocaleTimeString();
+        const mark = level === "error" ? "错误" : level === "warn" ? "提醒" : "进度";
+        const friendlyMessage = message
+          .replaceAll("下载", "预加载")
+          .replaceAll("缓存队列", "预加载队列")
+          .replaceAll("缓存任务", "预加载任务")
+          .replaceAll("写入缓存", "保存预加载资源")
+          .replaceAll("命中浏览器缓存", "复用本地预加载资源")
+          .replaceAll("当前任务", "当前视频")
+          .replaceAll("缓存", "预加载");
+        els.log.textContent += `[${time}] [${mark}] ${friendlyMessage}\n`;
+        els.log.scrollTop = els.log.scrollHeight;
+        if (els.progressText) {
+          els.progressText.textContent = friendlyMessage;
+        }
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes < 0) return "0 MB";
+        const units = ["B", "KB", "MB", "GB", "TB"];
+        let size = bytes;
+        let unitIndex = 0;
+        while (size >= 1024 && unitIndex < units.length - 1) {
+          size /= 1024;
+          unitIndex += 1;
+        }
+        return `${size.toFixed(size >= 10 || unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
+      }
+
+      function normalizeUrl(input, baseUrl) {
+        return new URL(input.trim(), baseUrl || window.location.href).href;
+      }
+
+      function normalizeM3u8Url(input) {
+        if (!input || !input.trim()) {
+          throw new Error("请先输入 M3U8 链接。");
+        }
+        const url = normalizeUrl(input);
+        if (!/^https?:\/\//i.test(url)) {
+          throw new Error("建议使用 http 或 https 的 M3U8 链接，file:// 无法跨域缓存分片。");
+        }
+        if (!/\.m3u8(\?|#|$)/i.test(url)) {
+          log("当前链接不像标准 .m3u8 地址，如果源站返回的是 HLS 清单仍可继续尝试。", "warn");
+        }
+        return url;
+      }
+
+      function now() {
+        return Date.now();
+      }
+
+      function expiresAtFrom(createdAt) {
+        return Number(createdAt || now()) + CACHE_TTL_MS;
+      }
+
+      function isExpired(record) {
+        return record && Number(record.expiresAt || expiresAtFrom(record.createdAt)) <= now();
+      }
+
+      function formatExpireTime(expiresAt) {
+        if (!expiresAt) return "7 天后";
+        const left = Math.max(0, Number(expiresAt) - now());
+        const days = Math.ceil(left / (24 * 60 * 60 * 1000));
+        return days > 0 ? `${days} 天后` : "已过期";
+      }
+
+      function openDb() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(DB_NAME, DB_VERSION);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains("videos")) {
+              const videos = db.createObjectStore("videos", { keyPath: "url" });
+              videos.createIndex("updatedAt", "updatedAt");
+            }
+            if (!db.objectStoreNames.contains("segments")) {
+              const segments = db.createObjectStore("segments", { keyPath: "key" });
+              segments.createIndex("videoUrl", "videoUrl");
+              segments.createIndex("lastAccessed", "lastAccessed");
+            }
+            if (!db.objectStoreNames.contains("settings")) {
+              db.createObjectStore("settings", { keyPath: "key" });
+            }
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      function tx(storeName, mode, callback) {
+        return new Promise((resolve, reject) => {
+          const transaction = state.db.transaction(storeName, mode);
+          const store = transaction.objectStore(storeName);
+          const result = callback(store);
+          transaction.oncomplete = () => resolve(result);
+          transaction.onerror = () => reject(transaction.error);
+          transaction.onabort = () => reject(transaction.error);
+        });
+      }
+
+      function requestToPromise(request) {
+        return new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      async function getAll(storeName) {
+        return tx(storeName, "readonly", (store) => requestToPromise(store.getAll()));
+      }
+
+      async function getByKey(storeName, key) {
+        return tx(storeName, "readonly", (store) => requestToPromise(store.get(key)));
+      }
+
+      async function put(storeName, value) {
+        return tx(storeName, "readwrite", (store) => store.put(value));
+      }
+
+      async function remove(storeName, key) {
+        return tx(storeName, "readwrite", (store) => store.delete(key));
+      }
+
+      async function getSegmentsByVideo(videoUrl) {
+        return new Promise((resolve, reject) => {
+          const transaction = state.db.transaction("segments", "readonly");
+          const index = transaction.objectStore("segments").index("videoUrl");
+          const request = index.getAll(videoUrl);
+          request.onsuccess = () => resolve(request.result || []);
+          request.onerror = () => reject(request.error);
+        });
+      }
+
+      async function upsertVideo(url, patch) {
+        const oldRecord = await getByKey("videos", url);
+        if (oldRecord && isExpired(oldRecord)) {
+          await deleteVideoCache(url, true);
+          return upsertVideo(url, patch);
+        }
+        const createdAt = oldRecord && oldRecord.createdAt ? oldRecord.createdAt : now();
+        const record = Object.assign({
+          url,
+          title: url,
+          createdAt,
+          updatedAt: now(),
+          expiresAt: expiresAtFrom(createdAt),
+          targetSegments: 0,
+          cachedSegments: 0,
+          cachedBytes: 0,
+          status: "ready"
+        }, oldRecord || {}, patch || {}, { updatedAt: now() });
+        await put("videos", record);
+        state.taskMap.set(url, record);
+        return record;
+      }
+
+      async function ensureTaskLimit() {
+        const videos = await getAll("videos");
+        if (videos.length < MAX_TASKS) return true;
+        if (!state.currentUrl || videos.some((item) => item.url === state.currentUrl)) return true;
+        log(`已经达到 ${MAX_TASKS} 条任务上限，请先删除旧任务。`, "warn");
+        return false;
+      }
+
+      async function saveSegmentMeta(videoUrl, url, response, type) {
+        const sizeHeader = response.headers.get("content-length");
+        const size = Number(sizeHeader || 0);
+        const key = `${videoUrl}::${url}`;
+        const video = await getByKey("videos", videoUrl);
+        const expiresAt = video && video.expiresAt ? video.expiresAt : expiresAtFrom(video && video.createdAt);
+        const old = await getByKey("segments", key);
+        if (old) {
+          old.lastAccessed = now();
+          old.expiresAt = old.expiresAt || expiresAt;
+          await put("segments", old);
+          return old;
+        }
+        const meta = {
+          key,
+          videoUrl,
+          url,
+          type: type || "unknown",
+          size,
+          createdAt: now(),
+          lastAccessed: now(),
+          expiresAt
+        };
+        await put("segments", meta);
+        await recalcVideoStats(videoUrl);
+        return meta;
+      }
+
+      async function recalcVideoStats(videoUrl) {
+        const segments = await getSegmentsByVideo(videoUrl);
+        const video = await getByKey("videos", videoUrl);
+        const cachedBytes = segments.reduce((sum, item) => sum + (Number(item.size) || 0), 0);
+        const targetSegments = Math.max(video && video.targetSegments ? video.targetSegments : 0, segments.length);
+        await upsertVideo(videoUrl, {
+          cachedSegments: segments.length,
+          targetSegments,
+          cachedBytes
+        });
+        await updateProgress(videoUrl);
+      }
+
+      async function cleanupExpiredCache() {
+        const videos = await getAll("videos");
+        let expiredCount = 0;
+        for (const video of videos) {
+          if (isExpired(video)) {
+            await deleteVideoCache(video.url, true);
+            expiredCount += 1;
+          }
+        }
+        const segments = await getAll("segments");
+        for (const segment of segments) {
+          if (isExpired(segment)) {
+            await state.cache.delete(new Request(segment.url));
+            await remove("segments", segment.key);
+          }
+        }
+        if (expiredCount) {
+          log(`启动时已自动删除 ${expiredCount} 个超过 7 天的 M3U8 缓存任务。`, "warn");
+        } else {
+          log("已检查 7 天缓存有效期，没有发现过期任务。");
+        }
+      }
+
+      async function cachedFetch(url, options) {
+        const request = new Request(url, {
+          mode: "cors",
+          credentials: "same-origin",
+          cache: "default",
+          priority: options && options.priority ? options.priority : "auto",
+          signal: options && options.signal
+        });
+        const cached = await state.cache.match(request);
+        if (cached) {
+          let cachedExpired = false;
+          if (options && options.videoUrl) {
+            const key = `${options.videoUrl}::${url}`;
+            const meta = await getByKey("segments", key);
+            if (meta && isExpired(meta)) {
+              await state.cache.delete(request);
+              await remove("segments", key);
+              cachedExpired = true;
+              log(`缓存已超过 7 天，重新下载：${url}`, "warn");
+            } else if (meta) {
+              meta.lastAccessed = now();
+              await put("segments", meta);
+            } else {
+              await saveSegmentMeta(options.videoUrl, url, cached.clone(), options.type);
+            }
+          }
+          if (!cachedExpired) {
+            log(`命中浏览器缓存：${url}`);
+            return cached.clone();
+          }
+        }
+        if (options && options.cacheOnly) {
+          return waitForCachedResponse(url, options);
+        }
+        const response = await fetch(request);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status} ${response.statusText}`);
+        }
+        await state.cache.put(request, response.clone());
+        if (options && options.videoUrl) {
+          await saveSegmentMeta(options.videoUrl, url, response.clone(), options.type);
+        }
+        log(`网络下载并写入缓存：${url}`);
+        return response;
+      }
+
+      async function waitForCachedResponse(url, options) {
+        const startedAt = now();
+        const request = new Request(url);
+        promotePlaybackResource(url, options);
+        const immediate = await state.cache.match(request);
+        if (immediate) return immediate.clone();
+        try {
+          return await urgentPreloadForPlayback(url, options);
+        } catch (error) {
+          log(`紧急预加载失败，继续等待本地资源：${error.message}`, "warn");
+        }
+        while (now() - startedAt < CACHE_WAIT_TIMEOUT_MS) {
+          const cached = await state.cache.match(request);
+          if (cached) {
+            log(`播放器等待到本地预加载资源：${url}`);
+            return cached.clone();
+          }
+          await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+        throw new Error("播放器只允许使用本地预加载资源，但等待超时：" + url);
+      }
+
+      async function urgentPreloadForPlayback(url, options) {
+        if (state.urgentPreloadPromises.has(url)) {
+          return state.urgentPreloadPromises.get(url);
+        }
+        const promise = (async () => {
+          log(`播放器需要此资源，正在优先预加载后再播放：${url}`, "warn");
+          const response = await cachedFetch(url, {
+            videoUrl: options && options.videoUrl ? options.videoUrl : state.currentUrl,
+            type: options && options.type ? options.type : "segment",
+            priority: "high"
+          });
+          return response.clone();
+        })().finally(() => {
+          state.urgentPreloadPromises.delete(url);
+        });
+        state.urgentPreloadPromises.set(url, promise);
+        return promise;
+      }
+
+      function promotePlaybackResource(url, options) {
+        if (!options || !options.videoUrl || !state.running || state.cacheVideoUrl !== options.videoUrl) return;
+        const type = options.type || (/\.(m3u8)(\?|#|$)/i.test(url) ? "manifest" : "segment");
+        const item = { url, type };
+        const key = queueKey(item);
+        const exists = state.queue.some((queued) => queueKey(queued) === key);
+        if (!exists) {
+          state.queue.unshift(item);
+          log(`播放器正在等待此本地预加载资源，已优先处理：${url}`, "warn");
+        }
+        runQueue(options.videoUrl);
+      }
+
+      async function isResourceCached(url) {
+        return Boolean(await state.cache.match(new Request(url)));
+      }
+
+      function currentPrefetchLimit(videoUrl) {
+        const selected = DEFAULT_CONCURRENCY;
+        if (state.playbackActive && videoUrl === state.currentUrl) {
+          return Math.min(PLAYBACK_PREFETCH_LIMIT, selected);
+        }
+        return selected;
+      }
+
+      function throttlePrefetchForPlayback(videoUrl) {
+        const limit = currentPrefetchLimit(videoUrl);
+        if (state.activeDownloads <= limit) return;
+        const needAbort = state.activeDownloads - limit;
+        let aborted = 0;
+        for (const entry of state.prefetchControllers.values()) {
+          if (aborted >= needAbort) break;
+          entry.abortedForThrottle = true;
+          entry.controller.abort();
+          aborted += 1;
+        }
+        if (aborted) {
+          log(`播放已开始，临时降低后台预缓存并发，释放 ${aborted} 个下载通道给播放器。`, "warn");
+        }
+      }
+
+      function queueKey(item) {
+        return `${item.type}::${item.url}`;
+      }
+
+      function shouldReadAsText(context, url) {
+        if (/\.m3u8(\?|#|$)/i.test(url)) return true;
+        if (context && (context.type === "manifest" || context.type === "level" || context.type === "audioTrack" || context.type === "subtitleTrack")) return true;
+        if (context && context.responseType === "text") return true;
+        if (context && context.responseType === "arraybuffer") return false;
+        return /\.(vtt|srt)(\?|#|$)/i.test(url);
+      }
+
+      function sliceByteRangeIfNeeded(buffer, context, url) {
+        const start = Number(context && context.rangeStart);
+        const end = Number(context && context.rangeEnd);
+        if (!Number.isFinite(start) || start < 0) return buffer;
+        const safeEnd = Number.isFinite(end) && end > start ? Math.min(end, buffer.byteLength) : buffer.byteLength;
+        log(`按 HLS 字节范围读取本地预加载资源：${start}-${safeEnd - 1}，${url}`);
+        return buffer.slice(start, safeEnd);
+      }
+
+      function createHlsLoader() {
+        return class CacheFirstLoader {
+          constructor() {
+            this.stats = { aborted: false, loaded: 0, retry: 0, total: 0, trequest: 0, tfirst: 0, tload: 0 };
+            this.controller = null;
+          }
+
+          load(context, config, callbacks) {
+            this.context = context;
+            this.config = config;
+            this.callbacks = callbacks;
+            this.controller = new AbortController();
+            this.stats.trequest = performance.now();
+            const url = context.url;
+            cachedFetch(url, { videoUrl: state.currentUrl || url, type: context.type, priority: "high", cacheOnly: true, signal: this.controller.signal })
+              .then(async (response) => {
+                this.stats.tfirst = performance.now();
+                let data;
+                if (shouldReadAsText(context, url)) {
+                  data = await response.text();
+                } else {
+                  const buffer = await response.arrayBuffer();
+                  data = sliceByteRangeIfNeeded(buffer, context, url);
+                }
+                this.stats.tload = performance.now();
+                this.stats.loaded = data.byteLength || data.length || 0;
+                this.stats.total = this.stats.loaded;
+                callbacks.onSuccess({
+                  url,
+                  data,
+                  code: response.status,
+                  headers: {}
+                }, this.stats, context, response);
+              })
+              .catch((error) => {
+                this.stats.tload = performance.now();
+                callbacks.onError({
+                  code: 0,
+                  text: error.message || "加载失败"
+                }, context, null, this.stats);
+                log(`播放器加载失败：${url}，原因：${error.message}`, "error");
+              });
+          }
+
+          abort() {
+            this.stats.aborted = true;
+            if (this.controller) this.controller.abort();
+          }
+
+          destroy() {
+            this.abort();
+            this.callbacks = null;
+            this.context = null;
+          }
+        };
+      }
+
+      async function playUrl(rawUrl) {
+        const url = normalizeM3u8Url(rawUrl);
+        state.currentUrl = url;
+        state.playbackActive = true;
+        state.hasStartedPlayback = false;
+        state.pendingPreloadUrl = url;
+        els.video.muted = true;
+        els.video.autoplay = true;
+        els.video.playsInline = true;
+        els.urlInput.value = url;
+        if (!(await ensureTaskLimit())) return;
+        await upsertVideo(url, { status: "playing", title: url });
+        if (state.running && state.cacheVideoUrl === url) {
+          throttlePrefetchForPlayback(url);
+        }
+        if (state.hls) {
+          state.hls.destroy();
+          state.hls = null;
+        }
+        await preloadInitialPlaybackResources(url);
+        if (window.Hls && Hls.isSupported()) {
+          state.hls = new Hls({
+            loader: createHlsLoader(),
+            enableWorker: true,
+            lowLatencyMode: false,
+            startLevel: 0,
+            testBandwidth: false,
+            backBufferLength: 90,
+            maxBufferLength: 120,
+            maxMaxBufferLength: 300
+          });
+          state.hls.attachMedia(els.video);
+          state.hls.on(Hls.Events.MEDIA_ATTACHED, () => {
+            log("播放器已准备好，正在加载 M3U8。");
+            state.hls.loadSource(url);
+            els.video.play().catch(() => {
+              log("浏览器正在等待首个可播放片段。当前已启用静音起播，播放后可手动打开声音。", "warn");
+            });
+          });
+          state.hls.on(Hls.Events.MANIFEST_PARSED, () => {
+            log("M3U8 已解析，浏览器可以开始播放。");
+            els.video.play().catch((error) => log(`自动播放被浏览器拦截，请手动点击播放：${error.message}`, "warn"));
+          });
+          state.hls.on(Hls.Events.FRAG_BUFFERED, () => {
+            if (els.video.paused) {
+              els.video.play().catch((error) => log(`片段已预加载，但浏览器仍未开始播放：${error.message}`, "warn"));
+            }
+          });
+          state.hls.on(Hls.Events.ERROR, (event, data) => {
+            const detail = data && data.details ? data.details : "未知错误";
+            log(`hls.js 报错：${detail}`, data && data.fatal ? "error" : "warn");
+          });
+        } else if (els.video.canPlayType("application/vnd.apple.mpegurl")) {
+          log("当前浏览器会使用原生 HLS，但原生 HLS 不能保证只读取本地预加载内容。建议使用 Chrome 或 Edge。", "warn");
+        } else {
+          log("当前浏览器不支持 HLS/MSE，建议使用新版 Chrome 或 Edge。", "error");
+        }
+        await renderTasks();
+        await updateStorageStats();
+        continueCacheToFull(url).catch((error) => log(`自动补齐 100% 预加载失败：${error.message}`, "error"));
+      }
+
+      function parsePlaylist(text, baseUrl) {
+        const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+        const playlists = [];
+        const segments = [];
+        const keys = [];
+        const maps = [];
+        let lastStreamInf = false;
+        for (const line of lines) {
+          if (line.startsWith("#EXT-X-STREAM-INF")) {
+            lastStreamInf = true;
+            continue;
+          }
+          if (line.startsWith("#EXT-X-MEDIA") || line.startsWith("#EXT-X-I-FRAME-STREAM-INF")) {
+            const match = line.match(/URI=(?:"([^"]+)"|([^,]+))/i);
+            const mediaUrl = match && (match[1] || match[2]);
+            if (mediaUrl) playlists.push(normalizeUrl(mediaUrl, baseUrl));
+            continue;
+          }
+          if (line.startsWith("#EXT-X-KEY")) {
+            const match = line.match(/URI=(?:"([^"]+)"|([^,]+))/i);
+            const keyUrl = match && (match[1] || match[2]);
+            if (keyUrl && !keyUrl.startsWith("data:")) keys.push(normalizeUrl(keyUrl, baseUrl));
+            continue;
+          }
+          if (line.startsWith("#EXT-X-MAP")) {
+            const match = line.match(/URI=(?:"([^"]+)"|([^,]+))/i);
+            const mapUrl = match && (match[1] || match[2]);
+            if (mapUrl) maps.push(normalizeUrl(mapUrl, baseUrl));
+            continue;
+          }
+          if (line.startsWith("#")) continue;
+          const absolute = normalizeUrl(line, baseUrl);
+          if (lastStreamInf || /\.m3u8(\?|$)/i.test(absolute)) {
+            playlists.push(absolute);
+          } else {
+            segments.push(absolute);
+          }
+          lastStreamInf = false;
+        }
+        return {
+          playlists: Array.from(new Set(playlists)),
+          segments: Array.from(new Set(segments)),
+          keys: Array.from(new Set(keys)),
+          maps: Array.from(new Set(maps))
+        };
+      }
+
+      async function collectSegments(rootUrl, depth) {
+        const visited = new Set();
+        const mediaSegments = [];
+        const startupSegments = [];
+        const keyUrls = [];
+        const mapUrls = [];
+        async function walk(url, level) {
+          if (visited.has(url) || level > depth) return;
+          visited.add(url);
+          const response = await cachedFetch(url, { videoUrl: rootUrl, type: "manifest" });
+          const text = await response.text();
+          const parsed = parsePlaylist(text, url);
+          keyUrls.push(...parsed.keys);
+          mapUrls.push(...parsed.maps);
+          if (parsed.playlists.length) {
+            for (const child of parsed.playlists) {
+              await walk(child, level + 1);
+            }
+          } else {
+            mediaSegments.push(...parsed.segments);
+            startupSegments.push(...parsed.segments.slice(0, INITIAL_PRELOAD_SEGMENTS));
+          }
+        }
+        await walk(rootUrl, 0);
+        return {
+          manifests: Array.from(visited),
+          keys: Array.from(new Set(keyUrls)),
+          maps: Array.from(new Set(mapUrls)),
+          startupSegments: Array.from(new Set(startupSegments)),
+          segments: Array.from(new Set(mediaSegments))
+        };
+      }
+
+      async function buildPrefetchQueue(url, forceFull) {
+        const collected = await collectSegments(url, 4);
+        const percent = forceFull ? 1 : DEFAULT_TARGET_PERCENT / 100;
+        const targetCount = Math.ceil(collected.segments.length * percent);
+        const targetSegments = collected.segments.slice(0, targetCount);
+        const candidates = [
+          ...collected.manifests.map((item) => ({ url: item, type: "manifest" })),
+          ...collected.keys.map((item) => ({ url: item, type: "key" })),
+          ...collected.maps.map((item) => ({ url: item, type: "map" })),
+          ...targetSegments.map((item) => ({ url: item, type: "segment" }))
+        ];
+        const queuedKeys = new Set(state.queue.map(queueKey));
+        const queue = [];
+        for (const item of candidates) {
+          if (queuedKeys.has(queueKey(item))) continue;
+          if (await isResourceCached(item.url)) continue;
+          queue.push(item);
+        }
+        return {
+          collected,
+          queue,
+          targetTotal: candidates.length
+        };
+      }
+
+      async function preloadResourceList(items, videoUrl, reason) {
+        let index = 0;
+        let done = 0;
+        const total = items.length;
+        async function worker() {
+          while (index < total) {
+            const item = items[index];
+            index += 1;
+            if (!(await isResourceCached(item.url))) {
+              await cachedFetch(item.url, { videoUrl, type: item.type, priority: "high" });
+            }
+            done += 1;
+            const percent = total ? Math.round(done / total * 100) : 100;
+            els.progressBar.style.width = `${percent}%`;
+            if (els.progressText) {
+              els.progressText.textContent = `${reason} ${percent}%（${done} / ${total}）。`;
+            }
+          }
+        }
+        const workers = Array.from({ length: Math.min(DEFAULT_CONCURRENCY, Math.max(1, total)) }, worker);
+        await Promise.all(workers);
+      }
+
+      async function preloadInitialPlaybackResources(url) {
+        log("开始预加载首屏播放资源，完成后将从本地预加载内容播放。");
+        await upsertVideo(url, { status: "scanning" });
+        const collected = await collectSegments(url, 4);
+        const initialSegments = collected.startupSegments && collected.startupSegments.length
+          ? collected.startupSegments
+          : collected.segments.slice(0, INITIAL_PRELOAD_SEGMENTS);
+        const initialResources = [
+          ...collected.manifests.map((item) => ({ url: item, type: "manifest" })),
+          ...collected.keys.map((item) => ({ url: item, type: "key" })),
+          ...collected.maps.map((item) => ({ url: item, type: "map" })),
+          ...initialSegments.map((item) => ({ url: item, type: "segment" }))
+        ];
+        await upsertVideo(url, {
+          status: "caching",
+          targetSegments: collected.manifests.length + collected.keys.length + collected.maps.length + collected.segments.length
+        });
+        await preloadResourceList(initialResources, url, "首屏预加载");
+        log(`首屏预加载完成：已准备 ${initialResources.length} 个本地预加载资源，播放器现在只使用本地内容。`);
+      }
+
+      async function continueCacheToFull(url) {
+        if (state.running && state.cacheVideoUrl === url) {
+          const oldQueue = state.queue.slice();
+          const result = await buildPrefetchQueue(url, true);
+          state.queue = oldQueue.concat(result.queue);
+          await upsertVideo(url, {
+            status: "caching",
+            targetSegments: result.targetTotal
+          });
+          throttlePrefetchForPlayback(url);
+          runQueue(url);
+          log(`播放不中断，后台缓存目标已调整为 100%，剩余待缓存资源 ${state.queue.length} 个。`);
+          return;
+        }
+        if (!state.running) {
+          await startPrefetch(url, true);
+        }
+      }
+
+      async function startPrefetch(rawUrl, forceFull) {
+        const url = normalizeM3u8Url(rawUrl || els.urlInput.value);
+        state.currentUrl = url;
+        if (!(await ensureTaskLimit())) return;
+        state.paused = false;
+        state.running = true;
+        state.cacheVideoUrl = url;
+        await upsertVideo(url, { status: "scanning" });
+        log("开始解析 M3U8 清单，准备生成预缓存队列。");
+        try {
+          const result = await buildPrefetchQueue(url, Boolean(forceFull));
+          state.queue = result.queue;
+          await upsertVideo(url, {
+            status: "caching",
+            targetSegments: result.targetTotal,
+            cachedSegments: 0
+          });
+          log(`解析完成：发现 ${result.collected.segments.length} 个媒体分片，目标缓存 ${result.targetTotal} 个资源，尚需下载 ${result.queue.length} 个资源。`);
+          if (!result.queue.length) {
+            state.running = false;
+            state.cacheVideoUrl = "";
+            await upsertVideo(url, { status: "done" });
+            await recalcVideoStats(url);
+            await renderTasks();
+            log("7 天有效期内已有可复用缓存，本次无需重复下载。");
+            return;
+          }
+          runQueue(url);
+        } catch (error) {
+          state.running = false;
+          state.cacheVideoUrl = "";
+          await upsertVideo(url, { status: "error" });
+          log(`解析或缓存失败：${error.message}`, "error");
+        }
+      }
+
+      async function runQueue(videoUrl) {
+        if (!state.running || state.paused) return;
+        const concurrency = currentPrefetchLimit(videoUrl);
+        if (concurrency <= 0) {
+          log("正在优先等待视频首屏播放，后台预加载稍后继续。", "warn");
+          return;
+        }
+        while (state.activeDownloads < concurrency && state.queue.length && !state.paused) {
+          const item = state.queue.shift();
+          const downloadId = ++state.downloadSeq;
+          const controller = new AbortController();
+          state.prefetchControllers.set(downloadId, { controller, item, abortedForThrottle: false });
+          state.activeDownloads += 1;
+          cachedFetch(item.url, { videoUrl, type: item.type, priority: "low", signal: controller.signal })
+            .catch((error) => {
+              const download = state.prefetchControllers.get(downloadId);
+              if (error.name === "AbortError" && download && download.abortedForThrottle) {
+                state.queue.unshift(item);
+                log(`已暂停一个后台分片预加载，稍后继续预加载：${item.url}`, "warn");
+                return;
+              }
+              log(`缓存失败：${item.url}，原因：${error.message}`, "error");
+            })
+            .finally(async () => {
+              state.prefetchControllers.delete(downloadId);
+              state.activeDownloads -= 1;
+              await enforceCacheLimit();
+              await recalcVideoStats(videoUrl);
+              await renderTasks();
+              await updateStorageStats();
+              if (!state.queue.length && state.activeDownloads === 0) {
+                state.running = false;
+                state.cacheVideoUrl = "";
+                await upsertVideo(videoUrl, { status: "done" });
+                await recalcVideoStats(videoUrl);
+                await renderTasks();
+                log("当前任务缓存完成。");
+                return;
+              }
+              runQueue(videoUrl);
+            });
+        }
+      }
+
+      async function enforceCacheLimit() {
+        const maxMb = DEFAULT_MAX_CACHE_MB;
+        if (!maxMb) return;
+        const estimate = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null;
+        if (!estimate || !estimate.usage || estimate.usage < maxMb * 1024 * 1024) return;
+        log("已达到用户设置的缓存上限，开始按最近最少使用删除旧分片。", "warn");
+        const allSegments = await getAll("segments");
+        allSegments.sort((a, b) => (a.lastAccessed || 0) - (b.lastAccessed || 0));
+        const deleteCount = Math.max(1, Math.ceil(allSegments.length * 0.05));
+        for (const meta of allSegments.slice(0, deleteCount)) {
+          await state.cache.delete(new Request(meta.url));
+          await remove("segments", meta.key);
+        }
+      }
+
+      async function deleteVideoCache(videoUrl, silent) {
+        const segments = await getSegmentsByVideo(videoUrl);
+        for (const meta of segments) {
+          await state.cache.delete(new Request(meta.url));
+          await remove("segments", meta.key);
+        }
+        await remove("videos", videoUrl);
+        state.taskMap.delete(videoUrl);
+        if (state.currentUrl === videoUrl) {
+          await updateProgress(videoUrl);
+        }
+        if (!silent) {
+          await renderTasks();
+          await updateStorageStats();
+          log(`已删除任务及缓存：${videoUrl}`);
+        }
+      }
+
+      async function updateProgress(videoUrl) {
+        const video = await getByKey("videos", videoUrl).catch(() => null);
+        const cached = video ? Number(video.cachedSegments || 0) : 0;
+        const target = video ? Number(video.targetSegments || 0) : 0;
+        const percent = target ? Math.min(100, Math.round(cached / target * 100)) : 0;
+        els.progressBar.style.width = `${percent}%`;
+        if (els.progressText) {
+          els.progressText.textContent = target
+            ? `预加载进度 ${percent}%（${cached} / ${target}），本地预加载资源 ${formatBytes(video ? video.cachedBytes : 0)}。`
+            : "等待预加载任务开始。";
+        }
+      }
+
+      async function updateStorageStats() {
+        return Promise.resolve();
+      }
+
+      function statusText(status) {
+        const map = {
+          ready: "待缓存",
+          playing: "播放中",
+          scanning: "解析中",
+          caching: "缓存中",
+          done: "已完成",
+          error: "失败"
+        };
+        return map[status] || status || "未知";
+      }
+
+      function setText(parent, selector, value) {
+        const node = parent.querySelector(selector);
+        if (node) node.textContent = value;
+      }
+
+      async function renderTasks() {
+        if (!els.taskList || !els.searchInput) return;
+        const keyword = els.searchInput.value.trim().toLowerCase();
+        const matchedVideos = (await getAll("videos"))
+          .filter((item) => !keyword || item.url.toLowerCase().includes(keyword))
+          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        const videos = matchedVideos.slice(0, state.renderLimit);
+        els.taskList.innerHTML = "";
+        if (!videos.length) {
+          els.taskList.innerHTML = '<div class="task"><div><div class="task-url">暂无缓存任务</div><div class="task-meta">输入 M3U8 链接后会自动出现在这里。</div></div></div>';
+          return;
+        }
+        const fragment = document.createDocumentFragment();
+        for (const item of videos) {
+          const row = document.createElement("div");
+          row.className = `task${item.url === state.currentUrl ? " active" : ""}`;
+          const percent = item.targetSegments ? Math.round((item.cachedSegments || 0) / item.targetSegments * 100) : 0;
+          row.innerHTML = `
+            <div>
+              <div class="task-url"></div>
+              <div class="task-meta"></div>
+            </div>
+            <div class="task-actions">
+              <button class="secondary" data-action="play">播放</button>
+              <button class="danger" data-action="delete">删除</button>
+            </div>
+          `;
+          row.querySelector(".task-url").title = item.url;
+          setText(row, ".task-url", item.url);
+          setText(row, ".task-meta", `${statusText(item.status)} · ${percent}% · ${item.cachedSegments || 0}/${item.targetSegments || 0} · ${formatBytes(item.cachedBytes || 0)} · ${formatExpireTime(item.expiresAt)}过期`);
+          row.querySelector('[data-action="play"]').addEventListener("click", () => playUrl(item.url));
+          row.querySelector('[data-action="delete"]').addEventListener("click", () => deleteVideoCache(item.url));
+          fragment.appendChild(row);
+        }
+        if (matchedVideos.length > videos.length) {
+          const moreRow = document.createElement("div");
+          moreRow.className = "task";
+          moreRow.innerHTML = `
+            <div>
+              <div class="task-url">还有 ${matchedVideos.length - videos.length} 条任务未显示</div>
+              <div class="task-meta">为了支持 5000 条任务，页面按批次渲染，避免一次创建过多 DOM。</div>
+            </div>
+            <div class="task-actions">
+              <button class="secondary" data-action="more">加载更多</button>
+            </div>
+          `;
+          moreRow.querySelector('[data-action="more"]').addEventListener("click", () => {
+            state.renderLimit += PAGE_SIZE;
+            renderTasks();
+          });
+          fragment.appendChild(moreRow);
+        }
+        els.taskList.appendChild(fragment);
+      }
+
+      async function requestPersistentStorage() {
+        if (!navigator.storage || !navigator.storage.persist) {
+          log("当前浏览器不支持主动申请持久化存储。", "warn");
+          return;
+        }
+        const granted = await navigator.storage.persist();
+        log(granted ? "浏览器已授予持久化存储，缓存被自动清理的概率会降低。" : "浏览器未授予持久化存储，空间不足时缓存可能被清理。", granted ? "info" : "warn");
+      }
+
+      function bindEvents() {
+        els.playBtn.addEventListener("click", () => playUrl(els.urlInput.value).catch((error) => log(error.message, "error")));
+        els.video.addEventListener("playing", () => {
+          state.playbackActive = true;
+          state.hasStartedPlayback = true;
+          if (state.pendingPreloadUrl) {
+            const preloadUrl = state.pendingPreloadUrl;
+            state.pendingPreloadUrl = "";
+            log("视频已开始播放，后台开始完整预加载。");
+            continueCacheToFull(preloadUrl).catch((error) => log(`自动补齐 100% 预加载失败：${error.message}`, "error"));
+          }
+          if (state.running && state.cacheVideoUrl === state.currentUrl) {
+            throttlePrefetchForPlayback(state.currentUrl);
+            runQueue(state.currentUrl);
+          }
+        });
+        els.video.addEventListener("canplay", () => {
+          if (!state.hasStartedPlayback) {
+            els.video.muted = true;
+            els.video.play().catch((error) => log(`视频已可播放，但浏览器仍要求手动点击播放器：${error.message}`, "warn"));
+          }
+        });
+        els.video.addEventListener("pause", () => {
+          state.playbackActive = false;
+          if (state.running && state.cacheVideoUrl === state.currentUrl) {
+            runQueue(state.currentUrl);
+          }
+        });
+        els.video.addEventListener("ended", () => {
+          state.playbackActive = false;
+          if (state.running && state.cacheVideoUrl === state.currentUrl) {
+            runQueue(state.currentUrl);
+          }
+        });
+        els.video.addEventListener("error", () => {
+          const error = els.video.error;
+          const messageMap = {
+            1: "播放被中止。",
+            2: "网络加载失败，可能是源站跨域、断流或限速。",
+            3: "视频解码失败，可能是分片格式或编码不被当前浏览器支持。",
+            4: "当前视频格式不被浏览器支持。"
+          };
+          const message = error ? messageMap[error.code] || `未知播放错误：${error.code}` : "未知播放错误。";
+          log(message, "error");
+        });
+      }
+
+      async function init() {
+        const supports = {
+          indexedDB: "indexedDB" in window,
+          caches: "caches" in window,
+          fetch: "fetch" in window,
+          hls: window.Hls && Hls.isSupported()
+        };
+        if (!supports.indexedDB || !supports.caches || !supports.fetch) {
+          els.supportBadge.textContent = "浏览器能力不足";
+          log("IndexedDB、Cache API 或 Fetch 不可用。请使用 http://localhost 或 https 页面打开。", "error");
+          return;
+        }
+        els.supportBadge.textContent = supports.hls ? "支持 hls.js 预加载播放" : "可预加载，播放能力需浏览器支持";
+        state.db = await openDb();
+        state.cache = await caches.open(CACHE_NAME);
+        await cleanupExpiredCache();
+        await requestPersistentStorage();
+        bindEvents();
+        await renderTasks();
+        await updateStorageStats();
+        log("页面初始化完成。建议通过 http://localhost:40005/m3u8-player.html 访问，避免 file:// 权限限制。");
+        log("反向提醒：缓存不是万能加速器，如果源站限速、禁止跨域或视频加密 key 不允许访问，浏览器端无法绕过这些限制。", "warn");
+      }
+
+      init().catch((error) => {
+        log(`初始化失败：${error.message}`, "error");
+      });
+    }());
+  </script>
+</body>
+</html>
+
+
